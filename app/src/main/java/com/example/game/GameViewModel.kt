@@ -77,6 +77,8 @@ data class GameUiState(
   val categoryRevealCounter: Int = 0,
   val inspectedBuilding: BuildingType? = null,
   val placingBuilding: BuildingType? = null,
+  val placementTile: Pair<Int, Int>? = null,
+  val placementValid: Boolean = false,
   val activeMenu: ActiveBuildingMenu? = null,
   val selectedSoldierIds: Set<Int> = emptySet(),
   val moveOrderPing: MoveOrderPing? = null,
@@ -166,6 +168,8 @@ class GameViewModel : ViewModel() {
         categoryRevealCounter = it.categoryRevealCounter + 1,
         inspectedBuilding = null,
         placingBuilding = null,
+        placementTile = null,
+        placementValid = false,
       )
     }
   }
@@ -175,7 +179,9 @@ class GameViewModel : ViewModel() {
   }
 
   fun closeBuildingDetail() {
-    _uiState.update { it.copy(inspectedBuilding = null, placingBuilding = null) }
+    _uiState.update {
+      it.copy(inspectedBuilding = null, placingBuilding = null, placementTile = null, placementValid = false)
+    }
   }
 
   fun closeActiveMenu() {
@@ -194,9 +200,14 @@ class GameViewModel : ViewModel() {
       _uiState.update { it.copy(statusBanner = missingRequirementMessage(state, type)) }
       return
     }
+    val initX = (state.camera.centerTileX - type.footprint / 2f).toInt()
+    val initY = (state.camera.centerTileY - type.footprint / 2f).toInt()
+    val valid = canPlaceBuildingAt(state.worldMap, state.buildings, type, initX, initY)
     _uiState.update {
       it.copy(
         placingBuilding = type,
+        placementTile = initX to initY,
+        placementValid = valid,
         activeMenu = null,
         selectedSoldierIds = emptySet(),
         statusBanner = null,
@@ -204,8 +215,23 @@ class GameViewModel : ViewModel() {
     }
   }
 
+  fun confirmPlacement() {
+    val state = _uiState.value
+    val placing = state.placingBuilding ?: return
+    val pos = state.placementTile ?: return
+    if (canPlaceBuildingAt(state.worldMap, state.buildings, placing, pos.first, pos.second)) {
+      placeBuilding(placing, pos.first, pos.second)
+    } else {
+      _uiState.update {
+        it.copy(placementValid = false, statusBanner = "Position blocked — click clear Grass")
+      }
+    }
+  }
+
   fun cancelPlacementMode() {
-    _uiState.update { it.copy(placingBuilding = null, statusBanner = null) }
+    _uiState.update {
+      it.copy(placingBuilding = null, placementTile = null, placementValid = false, statusBanner = null)
+    }
   }
 
   fun clearSoldierSelection() {
@@ -297,17 +323,18 @@ class GameViewModel : ViewModel() {
   fun onMapTapped(tileX: Int, tileY: Int, worldX: Float, worldY: Float) {
     val state = _uiState.value
 
-    // 1. Placement Mode
+    // 1. Placement Mode: click to position footprint preview (confirm via Accept button)
     val placing = state.placingBuilding
     if (placing != null) {
       val anchorX = tileX - placing.footprint / 2
       val anchorY = tileY - placing.footprint / 2
-      if (canPlaceBuildingAt(state.worldMap, state.buildings, placing, anchorX, anchorY)) {
-        placeBuilding(placing, anchorX, anchorY)
-      } else {
-        _uiState.update {
-          it.copy(statusBanner = "Cannot build ${placing.displayName} there — needs clear Grass")
-        }
+      val valid = canPlaceBuildingAt(state.worldMap, state.buildings, placing, anchorX, anchorY)
+      _uiState.update {
+        it.copy(
+          placementTile = anchorX to anchorY,
+          placementValid = valid,
+          statusBanner = null,
+        )
       }
       return
     }
@@ -645,6 +672,8 @@ class GameViewModel : ViewModel() {
         buildings = newBuildings,
         units = updatedUnits,
         placingBuilding = null,
+        placementTile = null,
+        placementValid = false,
         inspectedBuilding = null,
         statusBanner = "${type.displayName} built · Pop $newUsedPop/$newMaxPop",
       )
@@ -834,53 +863,17 @@ class GameViewModel : ViewModel() {
         UnitPhase.MOVING_TO_NODE -> {
           u = followPathOrDirect(u, dt, 2.3f, state.worldMap, state.buildings)
           if (hypot(u.targetX - u.x, u.targetY - u.y) < 0.22f) {
-            u = u.copy(phase = UnitPhase.HARVESTING, actionTimer = 1.5f)
+            val nx = u.nodeTileX
+            val ny = u.nodeTileY
+            val angle =
+              if (nx != null && ny != null) atan2(ny + 0.5f - u.y, nx + 0.5f - u.x)
+              else u.facingAngle
+            u = u.copy(phase = UnitPhase.HARVESTING, facingAngle = angle)
           }
         }
 
         UnitPhase.HARVESTING -> {
-          val nextTimer = u.actionTimer - dt
-          if (nextTimer <= 0f) {
-            if (u.state == UnitState.OXYGEN_TECH && home != null) {
-              val angle = Random.nextFloat() * 6.283185f
-              val candX = home.centerX + cos(angle) * 1.45f
-              val candY = home.centerY + sin(angle) * 1.45f
-              val safe = findNearestWalkableCoord(state.worldMap, state.buildings, candX, candY)
-              u = u.copy(targetX = safe.first, targetY = safe.second, actionTimer = 1.8f)
-            } else if (home != null) {
-              val dropSpot =
-                findNearestWalkableCoord(
-                  state.worldMap,
-                  emptyList(),
-                  home.centerX + 0.1f,
-                  home.centerY + home.type.footprint / 2f + 0.45f,
-                )
-              unitPaths[u.id] =
-                findPath(
-                  state.worldMap,
-                  state.buildings,
-                  u.x.toInt(),
-                  u.y.toInt(),
-                  dropSpot.first.toInt(),
-                  dropSpot.second.toInt(),
-                )
-              u =
-                u.copy(
-                  targetX = dropSpot.first,
-                  targetY = dropSpot.second,
-                  phase = UnitPhase.RETURNING_HOME,
-                  actionTimer = 0f,
-                )
-            }
-          } else {
-            val nx = u.nodeTileX
-            val ny = u.nodeTileY
-            val angle =
-              if (nx != null && ny != null) {
-                atan2(ny + 0.5f - u.y, nx + 0.5f - u.x)
-              } else u.facingAngle
-            u = u.copy(actionTimer = nextTimer, facingAngle = angle)
-          }
+          // Units doing their job simply stay at what they needed to be at (no loops/animations)
         }
 
         UnitPhase.RETURNING_HOME -> {

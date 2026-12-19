@@ -8,17 +8,23 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -32,9 +38,14 @@ import com.example.R
 import com.example.game.ActiveBuildingMenu
 import com.example.game.GameViewModel
 import com.example.ui.theme.CommandPanelGlass
-import com.example.ui.theme.EmberOrange
+import com.example.ui.theme.HUE_SOLDIER
+import com.example.ui.theme.HUE_VALID
+import com.example.ui.theme.ObsidianBg
+import com.example.ui.theme.SteelBorder
+import com.example.ui.theme.SteelBorderBright
+import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
-import com.example.ui.theme.ValidGreen
+import com.example.ui.theme.hueAccent
 
 @Composable
 fun HellholeGameScreen(
@@ -56,9 +67,6 @@ fun HellholeGameScreen(
       onPinchZoomAndPan = viewModel::pinchZoomAndPan,
       onMapTap = viewModel::onMapTapped,
       onZoneSelectSoldiers = viewModel::selectSoldiersInWorldRect,
-      canPlaceAt = { type, ax, ay ->
-        viewModel.canPlaceBuildingAt(state.worldMap, state.buildings, type, ax, ay)
-      },
       modifier = Modifier.fillMaxSize(),
     )
 
@@ -77,44 +85,81 @@ fun HellholeGameScreen(
       exit = fadeOut(),
       modifier = Modifier.align(Alignment.TopCenter).padding(top = 64.dp),
     ) {
+      val validColor = hueAccent(HUE_VALID)
+      val cancelColor = hueAccent(HUE_SOLDIER)
       Surface(
         color = CommandPanelGlass,
-        shape = RoundedCornerShape(20.dp),
-        border = BorderStroke(1.dp, if (placing != null) ValidGreen else EmberOrange),
+        shape = RoundedCornerShape(14.dp),
+        border =
+          BorderStroke(
+            1.dp,
+            when {
+              placing != null && state.placementValid -> validColor
+              placing != null -> cancelColor
+              else -> SteelBorderBright
+            },
+          ),
       ) {
-        Row(
-          modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-          verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-          Text(
-            text =
-              if (placing != null) {
-                "Placing ${placing.displayName} · ${stringResource(R.string.place_building_hint)}"
-              } else {
-                state.statusBanner.orEmpty()
-              },
-            style = MaterialTheme.typography.labelMedium,
-            color = TextPrimary,
-          )
-          if (placing != null) {
-            TextButton(
+        if (placing != null) {
+          Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            Text(
+              text = "${placing.displayName} · ${stringResource(R.string.place_building_hint)}",
+              style = MaterialTheme.typography.labelMedium,
+              color = TextPrimary,
+            )
+
+            Button(
+              onClick = viewModel::confirmPlacement,
+              enabled = state.placementValid,
+              colors =
+                ButtonDefaults.buttonColors(
+                  containerColor = validColor,
+                  contentColor = ObsidianBg,
+                  disabledContainerColor = SteelBorder,
+                  disabledContentColor = TextMuted,
+                ),
+              shape = RoundedCornerShape(8.dp),
+              modifier = Modifier.heightIn(min = 48.dp).testTag("btn_accept_placement"),
+            ) {
+              Icon(imageVector = Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(16.dp))
+              Spacer(modifier = Modifier.width(4.dp))
+              Text(
+                text = stringResource(R.string.action_accept),
+                style = MaterialTheme.typography.labelMedium,
+              )
+            }
+
+            OutlinedButton(
               onClick = viewModel::cancelPlacementMode,
-              modifier = Modifier.testTag("btn_cancel_placement"),
+              border = BorderStroke(1.dp, cancelColor),
+              shape = RoundedCornerShape(8.dp),
+              modifier = Modifier.heightIn(min = 48.dp).testTag("btn_cancel_placement"),
             ) {
               Icon(
                 imageVector = Icons.Filled.Close,
-                contentDescription = stringResource(R.string.action_cancel),
-                tint = EmberOrange,
+                contentDescription = null,
+                tint = cancelColor,
                 modifier = Modifier.size(16.dp),
               )
+              Spacer(modifier = Modifier.width(4.dp))
               Text(
                 text = stringResource(R.string.action_cancel),
                 style = MaterialTheme.typography.labelMedium,
-                color = EmberOrange,
+                color = cancelColor,
               )
             }
           }
+        } else {
+          Text(
+            text = state.statusBanner.orEmpty(),
+            style = MaterialTheme.typography.labelMedium,
+            color = TextPrimary,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+          )
         }
       }
     }
@@ -137,7 +182,6 @@ fun HellholeGameScreen(
       modifier = Modifier.align(Alignment.BottomEnd),
     )
 
-    // Functional Building Menus (Researcher T1 Tech Tree & Barracks Training)
     when (val menu = state.activeMenu) {
       is ActiveBuildingMenu.TechTree -> {
         TechTreeMenuDialog(
