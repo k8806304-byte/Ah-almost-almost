@@ -1,0 +1,31 @@
+<resources>
+    <string name="app_name">Hellhole</string>
+    <string name="version_badge">v1.0</string>
+    <string name="res_solid">Solid</string>
+    <string name="res_liquid">Liquid</string>
+    <string name="res_gas">Gas</string>
+    <string name="label_population">Pop</string>
+    <string name="label_soldier">Soldier</string>
+    <string name="action_build">Build</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_new_match">New Map</string>
+    <string name="action_center_hq">Center HQ</string>
+    <string name="action_back">Back</string>
+    <string name="action_research">Research</string>
+    <string name="action_train">Train</string>
+    <string name="status_locked_upcoming">LOCKED · UPCOMING</string>
+    <string name="status_requires_research">REQUIRES RESEARCH</string>
+    <string name="requirements_header">REQUIREMENTS</string>
+    <string name="place_building_hint">Tap grass to place · Slide to pan</string>
+    <string name="cd_solid_icon">Solid resource</string>
+    <string name="cd_liquid_icon">Liquid resource</string>
+    <string name="cd_gas_icon">Gas resource</string>
+    <string name="cd_population_icon">Population capacity</string>
+    <string name="cd_soldier_icon">Soldiers count</string>
+    <string name="cd_center_hq">Center camera on Headquarter</string>
+    <string name="cd_new_match">Generate new 512-chunk map</string>
+    <string name="cd_pause_sim">Toggle simulation pause</string>
+    <string name="cd_back_to_list">Back to building list</string>
+    <string name="cd_locked_category">Locked category</string>
+    <string name="cd_close_menu">Close menu</string>
+</resources>

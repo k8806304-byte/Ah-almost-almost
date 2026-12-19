@@ -1,0 +1,6 @@
+{
+  "name": "Hellhole",
+  "description": "2D top-down RTS game featuring Solid, Liquid, and Gas resource extraction, base building, and unit management across a 512-chunk procedural world.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
